@@ -98,7 +98,7 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
                 ArrayList<Integer> pages = new ArrayList<>();
                 for (int p=0; p<pageCount; p++) {
                     for (PageRange r : requested) {
-                        if (r.contains(p)) { pages.add(p); break; }
+                        if (p >= r.getStart() && p <= r.getEnd()) { pages.add(p); break; }
                     }
                 }
                 if (pages.isEmpty()) throw new IOException("Sayfa seçilmedi");
