@@ -1,6 +1,16 @@
 package com.olgun.cepteyazdir;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.hardware.usb.UsbConstants;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.Locale;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.res.ColorStateList;
@@ -26,6 +36,8 @@ public class MainActivity extends Activity {
     private String name, mime;
     private TextView selectionName, selectionDetail, print, clear;
     private ImageView selectedIcon;
+    private AlertDialog infoDialog;
+    private boolean foreground;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -90,12 +102,13 @@ public class MainActivity extends Activity {
         TextView selectionTitle = text("Seçilen dosya", 15, DARK, true);
         selectionTitle.setSingleLine(true);
         selectionTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        selectionHeader.addView(selectionTitle, new LinearLayout.LayoutParams(0, dp(48), 1));
+        selectionHeader.addView(selectionTitle, new LinearLayout.LayoutParams(-2, dp(48)));
+        // Equal flexible gaps between the actual label widths; outer labels stay at the edges.
+        selectionHeader.addView(new Space(this), new LinearLayout.LayoutParams(0, 1, 1));
         TextView settings = headerAction("Yazıcı ayarları", v -> openSettings());
         selectionHeader.addView(settings, new LinearLayout.LayoutParams(-2, dp(48)));
+        selectionHeader.addView(new Space(this), new LinearLayout.LayoutParams(0, 1, 1));
         TextView help = headerAction("Bilgi", v -> showPrinterHelp());
-        // Five space widths separate the two right-aligned labels without creating another row.
-        help.setPadding(Math.round(help.getPaint().measureText("     ")), 0, 0, 0);
         selectionHeader.addView(help, new LinearLayout.LayoutParams(-2, dp(48)));
         add(body,selectionHeader,14,-2);
         LinearLayout selected = new LinearLayout(this);
@@ -195,6 +208,59 @@ public class MainActivity extends Activity {
         try { manager.print(name, new LocalPrintAdapter(this,uri,name,mime),attrs); }
         catch(Exception e) { toast("Yazdırma ekranı açılamadı."); }
     }
+    @Override protected void onStart() {
+        super.onStart();
+        foreground = true;
+    }
+    @Override protected void onStop() {
+        foreground = false;
+        super.onStop();
+    }
+    @Override protected void onDestroy() {
+        if (infoDialog != null) infoDialog.dismiss();
+        super.onDestroy();
+    }
+
+    private String getUsbStatus() {
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
+            return "Bu cihaz Android USB host özelliğini bildirmiyor. Ağ üzerinden yazdırmayı kullanın.";
+        }
+        UsbManager manager = (UsbManager) getSystemService(USB_SERVICE);
+        if (manager == null) return "Android USB hizmeti kullanılamıyor.";
+        try {
+            java.util.Collection<UsbDevice> devices = manager.getDeviceList().values();
+            if (devices.isEmpty()) {
+                Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                boolean usbPower = battery != null
+                    && (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) & BatteryManager.BATTERY_PLUGGED_USB) != 0;
+                return (usbPower ? "USB üzerinden güç alınıyor; " : "") +
+                        "USB veri aygıtı algılanmadı. Kablo takılıysa şarj bağlantısı, veri hattı veya OTG rolü sorunu olabilir. " +
+                        "Bu durum yazıcı sürücüsü desteğini tek başına göstermez.";
+            }
+            java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+            for (UsbDevice device : devices) {
+                boolean isPrinter = device.getDeviceClass() == UsbConstants.USB_CLASS_PRINTER;
+                for (int i = 0; i < device.getInterfaceCount(); i++) {
+                    if (device.getInterface(i).getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                        isPrinter = true;
+                        break;
+                    }
+                }
+                String model = device.getProductName();
+                if (model == null || model.trim().isEmpty()) model = "USB aygıtı";
+                model = model.replaceAll("[\\p{Cntrl}]", " ").trim();
+                if (model.length() > 100) model = model.substring(0, 100);
+                labels.add(model + String.format(Locale.ROOT, " (%04X:%04X)", device.getVendorId(), device.getProductId())
+                        + (isPrinter ? " — USB yazıcı arabirimi var" : " — standart yazıcı arabirimi görülmedi"));
+            }
+            java.util.Collections.sort(labels);
+            return "USB veri bağlantısı algılandı:\n" + android.text.TextUtils.join("\n", labels)
+                    + "\nAlgılanması yazdırma desteğini garanti etmez; uyumlu Android yazdırma hizmeti gerekir.";
+        } catch (RuntimeException e) {
+            return "USB durum bilgisi okunamadı. Kabloyu çıkarıp yeniden takın.";
+        }
+    }
+
     private void showPrinterHelp() {
         String instructions =
                 "VARSAYILAN YAZDIRMA HİZMETİ\n" +
@@ -207,14 +273,42 @@ public class MainActivity extends Activity {
                 "MARKA VE MODEL\n" +
                 "Mopria uyumlu modelleri önce varsayılan hizmetle deneyin. Gerekirse Yazdırma > Eklenti indir üzerinden üreticinin resmî hizmetini kurun. Örnekler: HP Print Service Plugin, Canon Print Service, Epson Print Enabler, Brother Print Service Plugin. Model uyumluluğunu üreticinin destek sitesinden kontrol edin.\n\n" +
                 "USB OTG\n" +
-                "Telefonun USB-C OTG desteği, uygun kablo, uyumlu yazıcı ve USB baskısını destekleyen Android yazdırma hizmeti gerekir. Örneğin bazı HP modelleri HP Print Service Plugin ile USB OTG üzerinden yazdırabilir. Cepte Yazdır doğrudan USB sürücüsü içermez; her USB yazıcı desteklenmez. Yazdırma ekranında yazıcı görünüyorsa seçin.";
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                "USB-C OTG veri adaptörü, USB yazıcı kablosu ve uyumlu Android yazdırma hizmeti gerekir. Telefon açık ve yazıcı çalışır durumdayken bağlantıyı yapın. Aynı adaptörle bir USB bellek veya klavye deneyin. USB veri algılanmıyorsa kabloyu/adaptörü değiştirerek tekrar deneyin. Samsung Print Service Plugin USB baskısını desteklemez. Bazı HP modelleri HP Print Service Plugin ile USB OTG kullanabilir; her model desteklenmez. Uygulama Android’in USB rolünü zorla değiştiremez ve doğrudan USB sürücüsü içermez.\n\n" +
+                "HP LASER 107w\n" +
+                "HP'nin mobil baskı uyumluluk tablosunda USB OTG, Laser 100 serisinin belirtilen temel modelleriyle sınırlıdır; 107w bu grupta değildir. 107w, Mopria ve Wi-Fi Direct baskısını destekler.\n" +
+                "1. Yazıcıyı açın ve kağıt yerleştirin. Devam/İptal düğmesini yaklaşık 10 saniye basılı tutup ağ yapılandırma sayfasını alın.\n" +
+                "2. Sayfadaki Wi-Fi Direct ağ adını (DIRECT-…-HP Laser 107w) ve parolayı bulun.\n" +
+                "3. Telefonun Wi-Fi ayarlarından yazıcının ağına bağlanın. İnternet olmayabilir; yerel bağlantıyı koruyun.\n" +
+                "4. Varsayılan Yazdırma Hizmeti veya HP Print Service Plugin'i etkinleştirin. Cepte Yazdır ile dosyayı seçin, Yazdır ekranında HP Laser 107w'yi seçin. Aynı modem ağına bağlayarak da yazdırabilirsiniz. DIRECT ağı görünmüyorsa HP yazıcı kurulumundan Wi-Fi Direct’i etkinleştirin.";
+        if (infoDialog != null && infoDialog.isShowing()) return;
+        final String[] lastStatus = {getUsbStatus()};
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Bilgi")
-                .setMessage(instructions)
+                .setMessage("USB BAĞLANTI DURUMU (CANLI)\n" + lastStatus[0] + "\n\n" + instructions)
                 .setCancelable(true)
                 .create();
+        infoDialog = dialog;
+        final Runnable refreshUsb = new Runnable() {
+            @Override public void run() {
+                if (!dialog.isShowing() || isDestroyed()) return;
+                if (foreground) {
+                    String nextStatus = getUsbStatus();
+                    if (!nextStatus.equals(lastStatus[0])) {
+                        lastStatus[0] = nextStatus;
+                        dialog.setMessage("USB BAĞLANTI DURUMU (CANLI)\n" + nextStatus + "\n\n" + instructions);
+                    }
+                }
+                handler.postDelayed(this, 1500);
+            }
+        };
+        dialog.setOnDismissListener(ignored -> {
+            handler.removeCallbacks(refreshUsb);
+            if (infoDialog == dialog) infoDialog = null;
+        });
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
+        handler.postDelayed(refreshUsb, 1500);
     }
     private void openSettings() {
         try { startActivity(new Intent("android.settings.ACTION_PRINT_SETTINGS")); }
