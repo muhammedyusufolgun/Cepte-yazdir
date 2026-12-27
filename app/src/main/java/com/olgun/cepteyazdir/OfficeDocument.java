@@ -89,10 +89,14 @@ final class OfficeDocument {
                 @Override public int read(byte[] b,int o,int l)throws IOException{int n=in.read(b,o,l);limit(n);return n;}
             };
             try {
-                XmlPullParserFactory factory=XmlPullParserFactory.newInstance();
+                XmlPullParserFactory factory;
+                try { factory=XmlPullParserFactory.newInstance(); }
+                catch(org.xmlpull.v1.XmlPullParserException missing) {
+                    factory=XmlPullParserFactory.newInstance("org.kxml2.io.KXmlParser,org.kxml2.io.KXmlSerializer",OfficeDocument.class);
+                }
                 factory.setNamespaceAware(true);
                 xml=factory.newPullParser();
-                xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);
+                // DTD processing is disabled by default. Reject any DTD token during parsing.
                 xml.setInput(stream,null);
             } catch(Exception e){stream.close();throw e;}
         }
