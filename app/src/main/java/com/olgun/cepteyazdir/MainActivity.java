@@ -51,9 +51,9 @@ public class MainActivity extends Activity {
         // Lay out behind system bars on old versions as well, and apply their insets once.
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        TextView title = text("Cepte Yazdır", 24, DARK, true);
+        TextView title = text("Cepte Yazdır", 24, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
-        title.setBackground(shape(Color.WHITE, 0xffdce7f0, 25));
+        title.setBackground(shape(Color.BLACK, Color.TRANSPARENT, 25));
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(54)));
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         TextView intro = text("Fotoğraf ve belgelerinizi yazdırın", 16, DARK, true);
         intro.setGravity(Gravity.CENTER);
         body.addView(intro, new LinearLayout.LayoutParams(-1,-2));
-        TextView desc = text("Telefonunuz ile yazıcınız aynı ağa bağlı olmalıdır.", 13, GRAY, false);
+        TextView desc = text("Ağ üzerinden veya uyumlu bir yazdırma hizmetiyle baskı alın.", 13, GRAY, false);
         desc.setGravity(Gravity.CENTER);
         add(body, desc, 6, -2);
         LinearLayout choices = new LinearLayout(this);
@@ -115,6 +115,8 @@ public class MainActivity extends Activity {
         add(body, print, 17, dp(54));
         TextView settings = button("Yazıcı ayarları",false,v -> openSettings());
         add(body, settings, 10, dp(49));
+        TextView help = button("Yazıcı nasıl eklenir?",false,v -> showPrinterHelp());
+        add(body, help, 10, dp(49));
 
         TextView tip = text("Yazıcıyı yazdırma ekranından seçebilir, sayfa ve kopya ayarlarını düzenleyebilirsiniz.",13,GRAY,false);
         tip.setGravity(Gravity.CENTER);
@@ -182,6 +184,31 @@ public class MainActivity extends Activity {
         PrintAttributes attrs = new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setColorMode(PrintAttributes.COLOR_MODE_COLOR).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
         try { manager.print(name, new LocalPrintAdapter(this,uri,name,mime),attrs); }
         catch(Exception e) { toast("Yazdırma ekranı açılamadı."); }
+    }
+    private void showPrinterHelp() {
+        String instructions =
+                "VARSAYILAN YAZDIRMA HİZMETİ\n" +
+                "Android’in yerleşik yazdırma hizmetidir; Cepte Yazdır kendi yazıcı sürücüsünü kurmaz.\n\n" +
+                "AĞ YAZICISI EKLEME\n" +
+                "1. Telefonu ve yazıcıyı aynı yerel ağa bağlayın (Wi-Fi veya yazıcının Ethernet bağlantısı).\n" +
+                "2. Yazıcı ayarları > Varsayılan Yazdırma Hizmeti bölümünü açın ve etkinleştirin.\n" +
+                "3. Üç nokta menüsünden Yazıcı ekle seçeneğine dokunun. Bulunamazsa, hizmet destekliyorsa yazıcının IP adresini girin.\n" +
+                "4. Uygulamaya dönüp Yazdır ekranında yazıcıyı seçin.\n\n" +
+                "MARKA VE MODEL\n" +
+                "Mopria uyumlu modelleri önce varsayılan hizmetle deneyin. Gerekirse Yazdırma > Eklenti indir üzerinden üreticinin resmî hizmetini kurun. Örnekler: HP Print Service Plugin, Canon Print Service, Epson Print Enabler, Brother Print Service Plugin. Model uyumluluğunu üreticinin destek sitesinden kontrol edin.\n\n" +
+                "USB OTG\n" +
+                "Telefonun USB-C OTG desteği, uygun kablo, uyumlu yazıcı ve USB baskısını destekleyen Android yazdırma hizmeti gerekir. Örneğin bazı HP modelleri HP Print Service Plugin ile USB OTG üzerinden yazdırabilir. Cepte Yazdır doğrudan USB sürücüsü içermez; her USB yazıcı desteklenmez. Yazdırma ekranında yazıcı görünüyorsa seçin.";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Yazıcı ekleme ve bağlantı")
+                .setMessage(instructions)
+                .setPositiveButton("Yazıcı ayarları", (dialog, which) -> openSettings())
+                .setNeutralButton("Mopria uyumluluğu", (dialog, which) -> openModelList())
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+    private void openModelList() {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://mopria.org/certified-products"))); }
+        catch (ActivityNotFoundException e) { toast("Tarayıcı bulunamadı."); }
     }
     private void openSettings() {
         try { startActivity(new Intent("android.settings.ACTION_PRINT_SETTINGS")); }
