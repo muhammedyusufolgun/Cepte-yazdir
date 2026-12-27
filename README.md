@@ -15,9 +15,9 @@ PDF belgeleri tam sayfa aralığında özgün PDF biçiminde aktarılır. Kısmi
 - Varsayılan hizmeti açın; yazıcının bulunduğu ağı kontrol edin; hizmetin Yazıcı ekle menüsünden gerekiyorsa ve destekleniyorsa IP adresini girin.
 - [Mopria uyumlu marka/model listesi](https://mopria.org/certified-products). Gerekirse üreticinin resmî Android yazdırma eklentisini yükleyin.
 - USB bağlantısı yalnızca OTG destekli telefon, uyumlu kablo/yazıcı ve USB baskısı sunan Android hizmeti varsa mümkündür. Örneğin [HP USB OTG desteği](https://support.hp.com/tr-tr/document/ish_8030166-8099436-16). Uygulama doğrudan USB sürücüsü içermez.
-- Bilgi ekranındaki canlı USB durumu Android tarafından algılanan USB cihazlarını, varsa yazıcı arabirimini ve USB gücü durumunu gösterir; doğrudan USB yazdırma sürücüsü değildir. Samsung Print Service Plugin USB baskısını desteklemez.
+- Ana ekrandaki USB bağlantısı alanı Android tarafından algılanan USB aygıtlarını, varsa standart yazıcı arabirimini ve USB gücünü gösterir. USB bağlanma işlemi kullanıcı izniyle yazıcıya erişimi doğrular; aygıtı açıp kapatır, baskı verisi göndermez ve doğrudan yazıcı sürücüsü değildir. Samsung Print Service Plugin USB baskısını desteklemez.
 - HP Laser 107w için üretici mobil USB OTG baskısı listelemiyor; [HP mobil baskı uyumluluğu](https://support.hp.com/us-en/document/ish_2843711-2427128-16). Wi-Fi Direct veya aynı yerel ağ üzerinden Mopria/HP Print Service Plugin kullanın. Ağ raporundan DIRECT ağ adı ve parolasını alın; [HP Wi-Fi Direct kurulumu](https://support.hp.com/tr-tr/document/ish_2808965-2080591-16).
-- Uygulamanın Bilgi ekranında bu adımlar vardır. Yazıcı ayarları bağlantısı aynı satırdan Android yazdırma ayarlarını açar.
+- Bilgi ekranı ağ yazıcısı ve üretici eklentilerini açıklar. Yazdır düğmesinin altındaki açıklamada Yazıcı ayarları ve Bilgi bağlantıları bulunur.
 
 ## Derleme
 

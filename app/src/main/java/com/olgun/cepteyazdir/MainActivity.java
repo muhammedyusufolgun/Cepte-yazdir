@@ -2,15 +2,11 @@ package com.olgun.cepteyazdir;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.hardware.usb.UsbConstants;
-import android.hardware.usb.UsbDevice;
-import android.hardware.usb.UsbManager;
-import android.os.BatteryManager;
-import android.os.Handler;
-import android.os.Looper;
-import java.util.Locale;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.res.ColorStateList;
@@ -37,7 +33,7 @@ public class MainActivity extends Activity {
     private TextView selectionName, selectionDetail, print, clear;
     private ImageView selectedIcon;
     private AlertDialog infoDialog;
-    private boolean foreground;
+    private UsbPrinterConnection usbConnection;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -95,22 +91,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0,dp(132),1);
         right.leftMargin = dp(6); choices.addView(photo,right);
 
-        LinearLayout selectionHeader = new LinearLayout(this);
-        selectionHeader.setOrientation(LinearLayout.HORIZONTAL);
-        selectionHeader.setGravity(Gravity.CENTER_VERTICAL);
-        selectionHeader.setBaselineAligned(true);
-        TextView selectionTitle = text("Seçilen dosya", 15, DARK, true);
-        selectionTitle.setSingleLine(true);
+        TextView selectionTitle = text("Seçilen dosya",15,DARK,true);
         selectionTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        selectionHeader.addView(selectionTitle, new LinearLayout.LayoutParams(-2, dp(48)));
-        // Equal flexible gaps between the actual label widths; outer labels stay at the edges.
-        selectionHeader.addView(new Space(this), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView settings = headerAction("Yazıcı ayarları", v -> openSettings());
-        selectionHeader.addView(settings, new LinearLayout.LayoutParams(-2, dp(48)));
-        selectionHeader.addView(new Space(this), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView help = headerAction("Bilgi", v -> showPrinterHelp());
-        selectionHeader.addView(help, new LinearLayout.LayoutParams(-2, dp(48)));
-        add(body,selectionHeader,14,-2);
+        add(body,selectionTitle,14,dp(40));
         LinearLayout selected = new LinearLayout(this);
         selected.setGravity(Gravity.CENTER_VERTICAL);
         selected.setPadding(dp(13),dp(13),dp(13),dp(13));
@@ -140,11 +123,30 @@ public class MainActivity extends Activity {
         print = button("Yazdır", true, v -> startPrint());
         add(body, print, 17, dp(54));
 
-        TextView tip = text("Yazıcıyı yazdırma ekranından seçebilir, sayfa ve kopya ayarlarını düzenleyebilirsiniz.",13,GRAY,false);
+        final String tipText = "Yazıcıyı yazdırma ekranından seçebilir, sayfa ve kopya ayarlarını düzenleyebilirsiniz. ";
+        final String settingsLabel = "Yazıcı\u00a0ayarları";
+        final String gap = "\u00a0\u00a0\u00a0";
+        final String infoLabel = "Bilgi";
+        SpannableString links = new SpannableString(tipText + settingsLabel + gap + infoLabel);
+        links.setSpan(linkSpan(v -> openSettings()),tipText.length(),tipText.length()+settingsLabel.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int infoStart = tipText.length()+settingsLabel.length()+gap.length();
+        links.setSpan(linkSpan(v -> showPrinterHelp()),infoStart,infoStart+infoLabel.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView tip = text("",13,GRAY,false);
+        tip.setText(links);
+        tip.setMovementMethod(LinkMovementMethod.getInstance());
+        tip.setHighlightColor(Color.TRANSPARENT);
         tip.setGravity(Gravity.CENTER);
         tip.setLineSpacing(dp(3),1f);
         tip.setPadding(dp(9),dp(9),dp(9),dp(9));
         add(body,tip,13,-2);
+
+        TextView usbStatus = text("USB bağlantısı",13,DARK,true);
+        usbStatus.setGravity(Gravity.CENTER);
+        usbStatus.setMinHeight(dp(48));
+        usbStatus.setPadding(dp(8),dp(6),dp(8),dp(6));
+        usbStatus.setBackground(ripple(0xffeaf4fb,0xffdce7f0,12));
+        add(body,usbStatus,4,-2);
+        usbConnection = new UsbPrinterConnection(this,usbStatus);
 
         TextView signature = text("Muhammed Yusuf OLGUN", 13, 0xffa0aab4, false);
         signature.setGravity(Gravity.CENTER);
@@ -210,55 +212,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onStart() {
         super.onStart();
-        foreground = true;
+        if (usbConnection != null) usbConnection.start();
     }
     @Override protected void onStop() {
-        foreground = false;
+        if (usbConnection != null) usbConnection.stop();
         super.onStop();
     }
     @Override protected void onDestroy() {
+        if (usbConnection != null) usbConnection.destroy();
         if (infoDialog != null) infoDialog.dismiss();
         super.onDestroy();
-    }
-
-    private String getUsbStatus() {
-        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
-            return "Bu cihaz Android USB host özelliğini bildirmiyor. Ağ üzerinden yazdırmayı kullanın.";
-        }
-        UsbManager manager = (UsbManager) getSystemService(USB_SERVICE);
-        if (manager == null) return "Android USB hizmeti kullanılamıyor.";
-        try {
-            java.util.Collection<UsbDevice> devices = manager.getDeviceList().values();
-            if (devices.isEmpty()) {
-                Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-                boolean usbPower = battery != null
-                    && (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) & BatteryManager.BATTERY_PLUGGED_USB) != 0;
-                return (usbPower ? "USB üzerinden güç alınıyor; " : "") +
-                        "USB veri aygıtı algılanmadı. Kablo takılıysa şarj bağlantısı, veri hattı veya OTG rolü sorunu olabilir. " +
-                        "Bu durum yazıcı sürücüsü desteğini tek başına göstermez.";
-            }
-            java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-            for (UsbDevice device : devices) {
-                boolean isPrinter = device.getDeviceClass() == UsbConstants.USB_CLASS_PRINTER;
-                for (int i = 0; i < device.getInterfaceCount(); i++) {
-                    if (device.getInterface(i).getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
-                        isPrinter = true;
-                        break;
-                    }
-                }
-                String model = device.getProductName();
-                if (model == null || model.trim().isEmpty()) model = "USB aygıtı";
-                model = model.replaceAll("[\\p{Cntrl}]", " ").trim();
-                if (model.length() > 100) model = model.substring(0, 100);
-                labels.add(model + String.format(Locale.ROOT, " (%04X:%04X)", device.getVendorId(), device.getProductId())
-                        + (isPrinter ? " — USB yazıcı arabirimi var" : " — standart yazıcı arabirimi görülmedi"));
-            }
-            java.util.Collections.sort(labels);
-            return "USB veri bağlantısı algılandı:\n" + android.text.TextUtils.join("\n", labels)
-                    + "\nAlgılanması yazdırma desteğini garanti etmez; uyumlu Android yazdırma hizmeti gerekir.";
-        } catch (RuntimeException e) {
-            return "USB durum bilgisi okunamadı. Kabloyu çıkarıp yeniden takın.";
-        }
     }
 
     private void showPrinterHelp() {
@@ -271,44 +234,28 @@ public class MainActivity extends Activity {
                 "3. Üç nokta menüsünden Yazıcı ekle seçeneğine dokunun. Bulunamazsa, hizmet destekliyorsa yazıcının IP adresini girin.\n" +
                 "4. Uygulamaya dönüp Yazdır ekranında yazıcıyı seçin.\n\n" +
                 "MARKA VE MODEL\n" +
-                "Mopria uyumlu modelleri önce varsayılan hizmetle deneyin. Gerekirse Yazdırma > Eklenti indir üzerinden üreticinin resmî hizmetini kurun. Örnekler: HP Print Service Plugin, Canon Print Service, Epson Print Enabler, Brother Print Service Plugin. Model uyumluluğunu üreticinin destek sitesinden kontrol edin.\n\n" +
-                "USB OTG\n" +
-                "USB-C OTG veri adaptörü, USB yazıcı kablosu ve uyumlu Android yazdırma hizmeti gerekir. Telefon açık ve yazıcı çalışır durumdayken bağlantıyı yapın. Aynı adaptörle bir USB bellek veya klavye deneyin. USB veri algılanmıyorsa kabloyu/adaptörü değiştirerek tekrar deneyin. Samsung Print Service Plugin USB baskısını desteklemez. Bazı HP modelleri HP Print Service Plugin ile USB OTG kullanabilir; her model desteklenmez. Uygulama Android’in USB rolünü zorla değiştiremez ve doğrudan USB sürücüsü içermez.\n\n" +
-                "HP LASER 107w\n" +
-                "HP'nin mobil baskı uyumluluk tablosunda USB OTG, Laser 100 serisinin belirtilen temel modelleriyle sınırlıdır; 107w bu grupta değildir. 107w, Mopria ve Wi-Fi Direct baskısını destekler.\n" +
-                "1. Yazıcıyı açın ve kağıt yerleştirin. Devam/İptal düğmesini yaklaşık 10 saniye basılı tutup ağ yapılandırma sayfasını alın.\n" +
-                "2. Sayfadaki Wi-Fi Direct ağ adını (DIRECT-…-HP Laser 107w) ve parolayı bulun.\n" +
-                "3. Telefonun Wi-Fi ayarlarından yazıcının ağına bağlanın. İnternet olmayabilir; yerel bağlantıyı koruyun.\n" +
-                "4. Varsayılan Yazdırma Hizmeti veya HP Print Service Plugin'i etkinleştirin. Cepte Yazdır ile dosyayı seçin, Yazdır ekranında HP Laser 107w'yi seçin. Aynı modem ağına bağlayarak da yazdırabilirsiniz. DIRECT ağı görünmüyorsa HP yazıcı kurulumundan Wi-Fi Direct’i etkinleştirin.";
+                "Mopria uyumlu modelleri önce varsayılan hizmetle deneyin. Gerekirse Yazdırma > Eklenti indir üzerinden üreticinin resmî hizmetini kurun. Örnekler: HP Print Service Plugin, Canon Print Service, Epson Print Enabler, Brother Print Service Plugin. Model uyumluluğunu üreticinin destek sitesinden kontrol edin.";
         if (infoDialog != null && infoDialog.isShowing()) return;
-        final String[] lastStatus = {getUsbStatus()};
-        final Handler handler = new Handler(Looper.getMainLooper());
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Bilgi")
-                .setMessage("USB BAĞLANTI DURUMU (CANLI)\n" + lastStatus[0] + "\n\n" + instructions)
+                .setMessage(instructions)
                 .setCancelable(true)
                 .create();
         infoDialog = dialog;
-        final Runnable refreshUsb = new Runnable() {
-            @Override public void run() {
-                if (!dialog.isShowing() || isDestroyed()) return;
-                if (foreground) {
-                    String nextStatus = getUsbStatus();
-                    if (!nextStatus.equals(lastStatus[0])) {
-                        lastStatus[0] = nextStatus;
-                        dialog.setMessage("USB BAĞLANTI DURUMU (CANLI)\n" + nextStatus + "\n\n" + instructions);
-                    }
-                }
-                handler.postDelayed(this, 1500);
-            }
-        };
         dialog.setOnDismissListener(ignored -> {
-            handler.removeCallbacks(refreshUsb);
             if (infoDialog == dialog) infoDialog = null;
         });
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
-        handler.postDelayed(refreshUsb, 1500);
+    }
+    private ClickableSpan linkSpan(View.OnClickListener click) {
+        return new ClickableSpan() {
+            @Override public void onClick(View widget) { click.onClick(widget); }
+            @Override public void updateDrawState(TextPaint ds) {
+                ds.setColor(BLUE);
+                ds.setUnderlineText(true);
+            }
+        };
     }
     private void openSettings() {
         try { startActivity(new Intent("android.settings.ACTION_PRINT_SETTINGS")); }
@@ -330,21 +277,6 @@ public class MainActivity extends Activity {
     }
     private void add(LinearLayout parent,View view,int margin,int height) {
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,height); params.topMargin=dp(margin); parent.addView(view,params);
-    }
-    private TextView headerAction(String label, View.OnClickListener click) {
-        TextView v = text(label,15,DARK,true);
-        v.setSingleLine(true);
-        v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        v.setBackground(ripple(Color.TRANSPARENT, Color.TRANSPARENT, 6));
-        v.setOnClickListener(click);
-        v.setFocusable(true);
-        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName(Button.class.getName());
-            }
-        });
-        return v;
     }
     private TextView button(String label,boolean primary,View.OnClickListener click) {
         TextView v=text(label,16,primary?Color.WHITE:BLUE,true);
