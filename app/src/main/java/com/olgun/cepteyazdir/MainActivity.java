@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams choicesParams = new LinearLayout.LayoutParams(-1,-2);
         choicesParams.topMargin = dp(22); body.addView(choices, choicesParams);
         LinearLayout photo = choice(R.drawable.ic_photo,"Fotoğraf seç","Galeri ve resimler", v -> pick(true));
-        LinearLayout doc = choice(R.drawable.ic_document,"Belge seç","PDF veya TXT", v -> pick(false));
+        LinearLayout doc = choice(R.drawable.ic_document,"Belge seç","PDF, TXT, Word, Excel", v -> pick(false));
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0,dp(132),1);
         left.rightMargin = dp(6); choices.addView(doc,left);
         LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0,dp(132),1);
@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
         boolean has = uri != null;
         selectionName.setText(has ? name : "Dosya seçilmedi");
         boolean photo = has && mime != null && mime.startsWith("image/");
-        selectionDetail.setText(has ? (photo ? "Fotoğraf" : ("application/pdf".equals(mime) ? "PDF belgesi" : "Metin belgesi")) : "Yazdırmak için bir dosya seçin.");
+        selectionDetail.setText(has ? (photo ? "Fotoğraf" : ("application/pdf".equals(mime) ? "PDF belgesi" : OfficeDocument.isWord(mime) ? "Word belgesi • temel baskı" : OfficeDocument.isExcel(mime) ? "Excel tablosu • temel baskı" : "Metin belgesi")) : "Yazdırmak için bir dosya seçin.");
         selectedIcon.setImageResource(photo ? R.drawable.ic_photo : R.drawable.ic_document);
         clear.setVisibility(has ? View.VISIBLE : View.GONE);
         print.setEnabled(has);
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         intent.setType(photo ? "image/*" : "*/*");
-        if (!photo) intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","text/plain"});
+        if (!photo) intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","text/plain",OfficeDocument.DOCX,OfficeDocument.DOC,OfficeDocument.XLSX,OfficeDocument.XLS});
         try { startActivityForResult(intent,photo?PHOTO:DOCUMENT); }
         catch(ActivityNotFoundException e) { toast("Dosya seçici bulunamadı."); }
     }
@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
             if (type == null || !type.startsWith("image/")) type = "image/*";
         } else if ("application/pdf".equals(type) || lower.endsWith(".pdf")) type = "application/pdf";
         else if ("text/plain".equals(type) || lower.endsWith(".txt")) type = "text/plain";
-        else { toast("Lütfen PDF veya TXT belgesi seçin."); return; }
+        else { String office = OfficeDocument.resolveMime(type, lower); if (office == null) { toast("Lütfen PDF, TXT, Word veya Excel dosyası seçin."); return; } type = office; }
         // The activity grant survives configuration changes; no broad storage access is requested.
         uri = chosen; name = display; mime = type; refresh();
     }
@@ -206,7 +206,8 @@ public class MainActivity extends Activity {
         if (uri == null) return;
         PrintManager manager = (PrintManager)getSystemService(PRINT_SERVICE);
         if (manager == null) { toast("Yazdırma sistemi kullanılamıyor."); return; }
-        PrintAttributes attrs = new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setColorMode(PrintAttributes.COLOR_MODE_COLOR).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
+        PrintAttributes.MediaSize media = OfficeDocument.isExcel(mime) ? PrintAttributes.MediaSize.ISO_A4.asLandscape() : PrintAttributes.MediaSize.ISO_A4;
+        PrintAttributes attrs = new PrintAttributes.Builder().setMediaSize(media).setColorMode(PrintAttributes.COLOR_MODE_COLOR).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
         try { manager.print(name, new LocalPrintAdapter(this,uri,name,mime),attrs); }
         catch(Exception e) { toast("Yazdırma ekranı açılamadı."); }
     }

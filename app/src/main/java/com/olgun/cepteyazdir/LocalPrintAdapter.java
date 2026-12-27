@@ -43,6 +43,8 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
     private File pdfFile;
     private Bitmap image;
     private String text;
+    private OfficeDocument office;
+    private SpreadsheetPrintLayout spreadsheet;
     private StaticLayout textLayout;
     private final ArrayList<Integer> textPageLines = new ArrayList<>();
     private PrintAttributes attributes;
@@ -71,8 +73,16 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
                 } else if (isImage()) {
                     prepareImage(cancel);
                     pageCount = 1;
+                } else if (OfficeDocument.isExcel(mime)) {
+                    prepareOffice(cancel);
+                    PrintedPdfDocument doc=new PrintedPdfDocument(context,newAttributes);
+                    try {
+                        spreadsheet=new SpreadsheetPrintLayout(office,doc.getPageContentRect(),cancel::throwIfCanceled);
+                        pageCount=spreadsheet.size();
+                    } finally { doc.close(); }
                 } else {
-                    prepareText(cancel);
+                    if(OfficeDocument.isWord(mime)){prepareOffice(cancel);text=office.wordText;}
+                    else prepareText(cancel);
                     layoutText(newAttributes);
                     pageCount = textPageLines.size()-1;
                 }
@@ -84,7 +94,8 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
                         .setPageCount(pageCount).build();
                 callback.onLayoutFinished(info,!newAttributes.equals(oldAttributes));
             } catch (OperationCanceledException ex) { callback.onLayoutCancelled(); }
-              catch (Exception | OutOfMemoryError ex) {
+              catch (Exception | LinkageError | OutOfMemoryError ex) {
+                if(OfficeDocument.isWord(mime)||OfficeDocument.isExcel(mime)) { callback.onLayoutFailed("Office dosyası hazırlanamadı. Dosya hasarlı, korumalı veya çok büyük olabilir. PDF olarak kaydedip deneyin."); return; }
                 callback.onLayoutFailed(isPdf() ? "PDF açılamadı. Dosya hasarlı veya parola korumalı olabilir." : "Dosya açılamadı veya boyutu çok büyük.");
               }
         });
@@ -159,6 +170,18 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
         cancel.throwIfCanceled();
+    }
+
+    private void prepareOffice(CancellationSignal cancel) throws Exception {
+        if(office!=null)return;
+        File file=File.createTempFile("office_",".tmp",context.getCacheDir());
+        try {
+            try(InputStream in=openInput();FileOutputStream out=new FileOutputStream(file)){
+                byte[] buffer=new byte[65536];long total=0;int n;
+                while((n=in.read(buffer))!=-1){cancel.throwIfCanceled();total+=n;if(total>40_000_000)throw new IOException("Office dosyası çok büyük");out.write(buffer,0,n);}
+            }
+            office=OfficeDocument.read(file,mime,cancel::throwIfCanceled);
+        } finally { file.delete(); }
     }
 
     private void prepareText(CancellationSignal cancel) throws IOException {
@@ -237,6 +260,8 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
                     float w=image.getWidth()*scale,h=image.getHeight()*scale;
                     float x=rect.exactCenterX()-w/2,y=rect.exactCenterY()-h/2;
                     canvas.drawBitmap(image,null,new RectF(x,y,x+w,y+h),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+                } else if(OfficeDocument.isExcel(mime)) {
+                    spreadsheet.drawPage(index,canvas,rect);
                 } else {
                     int first=textPageLines.get(index), next=textPageLines.get(index+1);
                     int top=textLayout.getLineTop(first), bottom=textLayout.getLineTop(next);
@@ -269,7 +294,7 @@ final class LocalPrintAdapter extends PrintDocumentAdapter {
         worker.execute(() -> {
             if(pdfFile!=null) { pdfFile.delete(); pdfFile=null; }
             if(image!=null) { image.recycle(); image=null; }
-            text=null; textLayout=null;
+            text=null; textLayout=null; office=null; spreadsheet=null;
         });
         worker.shutdown();
     }

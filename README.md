@@ -1,13 +1,13 @@
 # Cepte Yazdır
 
-Android 9 ve üzeri için yerel ağ yazdırma uygulaması. Fotoğrafları (Android tarafından desteklenen resim biçimleri), PDF ve UTF-8 TXT belgelerini Android yazdırma sistemine gönderir.
+Android 9 ve üzeri için yerel ağ yazdırma uygulaması. Fotoğrafları (Android tarafından desteklenen resim biçimleri), PDF, UTF-8 TXT, Word (DOC/DOCX) ve Excel (XLS/XLSX) belgelerini Android yazdırma sistemine gönderir.
 
 1. Telefonu ve yazıcıyı aynı ağa bağlayın.
 2. Android Ayarları > Yazdırma bölümünde Varsayılan Yazdırma Hizmeti veya yazıcınızın uyumlu hizmetini etkinleştirin.
 3. Uygulamadan bir fotoğraf veya belge seçin, **Yazdır** düğmesine dokunun.
 4. Sistem önizleme ekranında yazıcıyı, sayfa aralığını, kâğıdı, renk ve kopya ayarlarını seçin.
 
-PDF belgeleri tam sayfa aralığında özgün PDF biçiminde aktarılır. Kısmi sayfa aralıkları yüksek çözünürlüklü PDF olarak işlenir. Word ve Excel dosyalarını önce PDF biçimine dönüştürün. Uygulama kendi sunucusunu kullanmaz; dosyalara yalnızca sistem dosya seçicinin sağladığı erişimle ulaşır.
+PDF belgeleri tam sayfa aralığında özgün PDF biçiminde aktarılır. Kısmi sayfa aralıkları yüksek çözünürlüklü PDF olarak işlenir. Word ve Excel dosyaları telefonda temel baskı düzenine dönüştürülür. Word metni, paragrafları ve tablo metinleri; Excel görünür sayfalarının hücreleri ve kayıtlı formül sonuçları basılır. Yeni Excel dosyalarında tarih ve özel sayı biçimleri ham değer olarak görünebilir. Grafikler, gömülü nesneler, gelişmiş biçimler ve özgün sayfa düzeni bire bir korunmaz; tam görünüm için PDF kullanın. Excel varsayılan olarak yatay A4 açılır. Uygulama kendi sunucusunu kullanmaz; dosyalara yalnızca sistem dosya seçicinin sağladığı erişimle ulaşır.
 
 ## Yazıcı ekleme ve USB
 
@@ -21,4 +21,4 @@ PDF belgeleri tam sayfa aralığında özgün PDF biçiminde aktarılır. Kısmi
 
 ## Derleme
 
-JDK 17, Android SDK 35 ve Gradle 8.10.2 ile `gradle :app:assembleDebug :app:lintDebug`. GitHub Actions Android APK iş akışı, `Cepte-Yazdir.apk` dosyasını artifact olarak üretir.
+JDK 17, Android SDK 35 ve Gradle 8.10.2 ile `gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. GitHub Actions Android APK iş akışı, `Cepte-Yazdir.apk` dosyasını artifact olarak üretir.

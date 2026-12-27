@@ -9,11 +9,21 @@ android {
         applicationId 'com.olgun.cepteyazdir'
         minSdk 28
         targetSdk 35
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
+    }
+    packaging {
+        resources { excludes += ['META-INF/DEPENDENCIES','META-INF/NOTICE','META-INF/NOTICE.txt','META-INF/LICENSE','META-INF/LICENSE.txt','META-INF/INDEX.LIST'] }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation 'org.apache.poi:poi:6.0.1'
+    implementation 'org.apache.poi:poi-scratchpad:6.0.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'net.sf.kxml:kxml2:2.3.0'
 }
