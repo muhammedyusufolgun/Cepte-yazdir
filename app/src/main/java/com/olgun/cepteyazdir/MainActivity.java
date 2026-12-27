@@ -79,17 +79,30 @@ public class MainActivity extends Activity {
         LinearLayout photo = choice(R.drawable.ic_photo,"Fotoğraf seç","Galeri ve resimler", v -> pick(true));
         LinearLayout doc = choice(R.drawable.ic_document,"Belge seç","PDF veya TXT", v -> pick(false));
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0,dp(132),1);
-        left.rightMargin = dp(6); choices.addView(photo,left);
+        left.rightMargin = dp(6); choices.addView(doc,left);
         LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0,dp(132),1);
-        right.leftMargin = dp(6); choices.addView(doc,right);
+        right.leftMargin = dp(6); choices.addView(photo,right);
 
+        LinearLayout selectionHeader = new LinearLayout(this);
+        selectionHeader.setOrientation(LinearLayout.HORIZONTAL);
+        selectionHeader.setGravity(Gravity.CENTER_VERTICAL);
+        selectionHeader.setBaselineAligned(true);
         TextView selectionTitle = text("Seçilen dosya", 15, DARK, true);
-        add(body,selectionTitle,25,-2);
+        selectionTitle.setSingleLine(true);
+        selectionTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        selectionHeader.addView(selectionTitle, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView settings = headerAction("Yazıcı ayarları", v -> openSettings());
+        selectionHeader.addView(settings, new LinearLayout.LayoutParams(-2, dp(48)));
+        TextView help = headerAction("Bilgi", v -> showPrinterHelp());
+        // Five space widths separate the two right-aligned labels without creating another row.
+        help.setPadding(Math.round(help.getPaint().measureText("     ")), 0, 0, 0);
+        selectionHeader.addView(help, new LinearLayout.LayoutParams(-2, dp(48)));
+        add(body,selectionHeader,14,-2);
         LinearLayout selected = new LinearLayout(this);
         selected.setGravity(Gravity.CENTER_VERTICAL);
         selected.setPadding(dp(13),dp(13),dp(13),dp(13));
         selected.setBackground(shape(Color.WHITE,0xffdce7f0,17));
-        add(body,selected,8,-2);
+        add(body,selected,2,-2);
         selectedIcon = new ImageView(this);
         selectedIcon.setImageResource(R.drawable.ic_document);
         selectedIcon.setBackground(shape(0xffeaf4fb,Color.TRANSPARENT,12));
@@ -113,10 +126,6 @@ public class MainActivity extends Activity {
 
         print = button("Yazdır", true, v -> startPrint());
         add(body, print, 17, dp(54));
-        TextView settings = button("Yazıcı ayarları",false,v -> openSettings());
-        add(body, settings, 10, dp(49));
-        TextView help = button("Yazıcı nasıl eklenir?",false,v -> showPrinterHelp());
-        add(body, help, 10, dp(49));
 
         TextView tip = text("Yazıcıyı yazdırma ekranından seçebilir, sayfa ve kopya ayarlarını düzenleyebilirsiniz.",13,GRAY,false);
         tip.setGravity(Gravity.CENTER);
@@ -141,7 +150,8 @@ public class MainActivity extends Activity {
         selectedIcon.setImageResource(photo ? R.drawable.ic_photo : R.drawable.ic_document);
         clear.setVisibility(has ? View.VISIBLE : View.GONE);
         print.setEnabled(has);
-        print.setBackground(ripple(has ? BLUE : 0xffa7c3d8, Color.TRANSPARENT, 16));
+        print.setBackground(ripple(has ? 0xff90caf9 : 0xffc8e5fa, Color.TRANSPARENT, 16));
+        print.setTextColor(has ? DARK : GRAY);
     }
 
     private void pick(boolean photo) {
@@ -198,17 +208,13 @@ public class MainActivity extends Activity {
                 "Mopria uyumlu modelleri önce varsayılan hizmetle deneyin. Gerekirse Yazdırma > Eklenti indir üzerinden üreticinin resmî hizmetini kurun. Örnekler: HP Print Service Plugin, Canon Print Service, Epson Print Enabler, Brother Print Service Plugin. Model uyumluluğunu üreticinin destek sitesinden kontrol edin.\n\n" +
                 "USB OTG\n" +
                 "Telefonun USB-C OTG desteği, uygun kablo, uyumlu yazıcı ve USB baskısını destekleyen Android yazdırma hizmeti gerekir. Örneğin bazı HP modelleri HP Print Service Plugin ile USB OTG üzerinden yazdırabilir. Cepte Yazdır doğrudan USB sürücüsü içermez; her USB yazıcı desteklenmez. Yazdırma ekranında yazıcı görünüyorsa seçin.";
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Yazıcı ekleme ve bağlantı")
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("Bilgi")
                 .setMessage(instructions)
-                .setPositiveButton("Yazıcı ayarları", (dialog, which) -> openSettings())
-                .setNeutralButton("Mopria uyumluluğu", (dialog, which) -> openModelList())
-                .setNegativeButton("Kapat", null)
-                .show();
-    }
-    private void openModelList() {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://mopria.org/certified-products"))); }
-        catch (ActivityNotFoundException e) { toast("Tarayıcı bulunamadı."); }
+                .setCancelable(true)
+                .create();
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
     }
     private void openSettings() {
         try { startActivity(new Intent("android.settings.ACTION_PRINT_SETTINGS")); }
@@ -230,6 +236,21 @@ public class MainActivity extends Activity {
     }
     private void add(LinearLayout parent,View view,int margin,int height) {
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,height); params.topMargin=dp(margin); parent.addView(view,params);
+    }
+    private TextView headerAction(String label, View.OnClickListener click) {
+        TextView v = text(label,15,DARK,true);
+        v.setSingleLine(true);
+        v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        v.setBackground(ripple(Color.TRANSPARENT, Color.TRANSPARENT, 6));
+        v.setOnClickListener(click);
+        v.setFocusable(true);
+        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(Button.class.getName());
+            }
+        });
+        return v;
     }
     private TextView button(String label,boolean primary,View.OnClickListener click) {
         TextView v=text(label,16,primary?Color.WHITE:BLUE,true);

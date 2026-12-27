@@ -15,7 +15,7 @@ PDF belgeleri tam sayfa aralığında özgün PDF biçiminde aktarılır. Kısmi
 - Varsayılan hizmeti açın; yazıcının bulunduğu ağı kontrol edin; hizmetin Yazıcı ekle menüsünden gerekiyorsa ve destekleniyorsa IP adresini girin.
 - [Mopria uyumlu marka/model listesi](https://mopria.org/certified-products). Gerekirse üreticinin resmî Android yazdırma eklentisini yükleyin.
 - USB bağlantısı yalnızca OTG destekli telefon, uyumlu kablo/yazıcı ve USB baskısı sunan Android hizmeti varsa mümkündür. Örneğin [HP USB OTG desteği](https://support.hp.com/tr-tr/document/ish_8030166-8099436-16). Uygulama doğrudan USB sürücüsü içermez.
-- Uygulamanın Yazıcı nasıl eklenir? ekranında bu adımlar vardır.
+- Uygulamanın Bilgi ekranında bu adımlar vardır. Yazıcı ayarları bağlantısı aynı satırdan Android yazdırma ayarlarını açar.
 
 ## Derleme
 
